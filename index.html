@@ -663,6 +663,85 @@
       animation: spin 0.8s linear infinite;
     }
 
+    /* Document OCR Scan Box */
+    .doc-scan-box {
+      background: var(--surface-2);
+      border: 1.5px dashed var(--primary);
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 12px;
+    }
+
+    .doc-scan-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .doc-thumbs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .doc-thumb-item {
+      position: relative;
+      width: 72px;
+      height: 54px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .doc-thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .doc-thumb-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(239, 68, 68, 0.9);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .doc-scan-status {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--success-bg);
+      border: 1px solid var(--success);
+      font-size: 12px;
+      color: var(--text);
+      display: none;
+    }
+
+    .field-flash {
+      animation: flashGreen 1.6s ease;
+    }
+
+    @keyframes flashGreen {
+      0% { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.45); }
+      100% { border-color: var(--border); box-shadow: none; }
+    }
+
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
@@ -780,6 +859,42 @@
         <div class="card-header">
           <div class="card-title">ТЗ, Водій та Перевізник</div>
           <span class="badge">Рядки 5–11</span>
+        </div>
+
+        <!-- AI OCR Сканер техпаспорта та посвідчення водія -->
+        <div class="doc-scan-box">
+          <div class="doc-scan-title">
+            <span>📷 Автозаповнення по фото (Техпаспорт + Права)</span>
+            <span class="badge" id="docPhotoCountBadge">0 фото</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">
+            Сфотографуйте техпаспорт (тягач/причіп) та посвідчення водія разом або окремо (до 3 фото) — дані підставляться у рядки Акта.
+          </div>
+          <div class="grid-2">
+            <label class="btn btn-primary" style="padding:9px 10px; font-size:12.5px; cursor:pointer;">
+              📷 Камера (документи)
+              <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleDocScanImage(event)" />
+            </label>
+            <label class="btn btn-outline" style="padding:9px 10px; font-size:12.5px; cursor:pointer;">
+              🖼 Галерея (1–3 фото)
+              <input type="file" accept="image/*" multiple style="display:none;" onchange="handleDocScanImage(event)" />
+            </label>
+          </div>
+
+          <div id="docThumbsContainer" class="doc-thumbs"></div>
+
+          <div id="docScanActions" style="display:none; margin-top:8px;">
+            <div class="grid-2">
+              <button type="button" class="btn btn-warning" id="runDocOcrBtn" style="padding:10px; font-size:13px;" onclick="analyzeUploadedDocs()">
+                ⚡ Розпізнати і заповнити Акт
+              </button>
+              <button type="button" class="btn btn-outline" style="padding:10px; font-size:12.5px;" onclick="clearDocScanImages()">
+                ✕ Очистити фото
+              </button>
+            </div>
+          </div>
+
+          <div id="docScanStatus" class="doc-scan-status"></div>
         </div>
 
         <div class="grid-2">
@@ -1254,7 +1369,9 @@
       driverRefusedSign: false,
       tachoSummary: "",
       uploadedImageBase64: null,
-      uploadedImageMime: "image/jpeg"
+      uploadedImageMime: "image/jpeg",
+      docImages: [],
+      scannedOwnerCarrier: ""
     };
 
     // ==================== INIT ====================
@@ -1515,6 +1632,7 @@
       });
       state.selectedViolations = new Set();
       state.tachoSummary = "";
+      clearDocScanImages();
       setSignStatus(false);
       renderViolationsList();
       updateActOutput();
@@ -1838,6 +1956,213 @@
       state.pendingTachoActText = clauses.length > 0
         ? `Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 340 від 07.06.2010), а саме: ${clauses.join("; ")}.`
         : "";
+    }
+
+    // ==================== DOCUMENT PHOTO OCR (TECHPASSPORT & LICENSE) ====================
+    function handleDocScanImage(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const remainingSlots = 3 - state.docImages.length;
+      const toProcess = files.slice(0, remainingSlots);
+
+      toProcess.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSide = 1600;
+            let w = img.width, h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+              else { w = Math.round(w * maxSide / h); h = maxSide; }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+            state.docImages.push({
+              dataUrl,
+              base64: dataUrl.split(",")[1],
+              mime: "image/jpeg"
+            });
+            renderDocThumbnails();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = "";
+    }
+
+    function renderDocThumbnails() {
+      const container = document.getElementById("docThumbsContainer");
+      const badge = document.getElementById("docPhotoCountBadge");
+      const actions = document.getElementById("docScanActions");
+
+      badge.textContent = `${state.docImages.length} фото`;
+      actions.style.display = state.docImages.length > 0 ? "block" : "none";
+      container.innerHTML = "";
+
+      state.docImages.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "doc-thumb-item";
+        div.innerHTML = `
+          <img src="${item.dataUrl}" alt="Документ ${idx + 1}" />
+          <button type="button" class="doc-thumb-del" onclick="removeDocScanImage(${idx})" title="Видалити">✕</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removeDocScanImage(idx) {
+      state.docImages.splice(idx, 1);
+      renderDocThumbnails();
+    }
+
+    function clearDocScanImages() {
+      state.docImages = [];
+      state.scannedOwnerCarrier = "";
+      renderDocThumbnails();
+      const st = document.getElementById("docScanStatus");
+      if (st) {
+        st.style.display = "none";
+        st.innerHTML = "";
+      }
+    }
+
+    function flashField(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("field-flash");
+      void el.offsetWidth;
+      el.classList.add("field-flash");
+    }
+
+    function applyScannedOwnerToCarrier() {
+      if (!state.scannedOwnerCarrier) return;
+      document.getElementById("f_carrier").value = state.scannedOwnerCarrier;
+      flashField("f_carrier");
+      updateActOutput();
+      showToast("Власника з техпаспорта підставлено у графу Перевізник!");
+    }
+
+    async function analyzeUploadedDocs() {
+      const apiKey = document.getElementById("f_api_key").value.trim();
+      if (!apiKey) {
+        alert("Вставте свій Gemini API Key у вкладці «3. Анти-суд» (поле внизу), щоб розпізнавати техпаспорт і права по фото.");
+        return;
+      }
+      if (!state.docImages.length) return;
+
+      const btn = document.getElementById("runDocOcrBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Зчитую реквізити...`;
+
+      const prompt = `Ти помічник інспектора Укртрансбезпеки. На фото зображено українське свідоцтво про реєстрацію транспортного засобу (техпаспорт тягача та/або напівпричепа) та/або посвідчення водія (або паспорт/ID-картка).
+Уважно зчитай усі реквізити з усіх наданих фото для заповнення Акта рейдової перевірки.
+Правила форматування:
+- brand: марка та модель ТЗ (якщо є тягач і причіп/напівпричіп — вкажи через слеш, напр. "DAF XF 105.460 / SCHMITZ"). Якщо немає на фото — порожній рядок "".
+- plate: реєстраційний номерний знак без пробілів (якщо є тягач і причіп — через слеш, напр. "AB9115KP / AB4410XP"). Якщо немає — "".
+- reg_doc: серія (3 літери) і номер свідоцтва про реєстрацію (напр. "СХТ 458912"; якщо є також причіп — "СХТ 458912; причіп СХТ 991122"). Якщо немає — "".
+- driver: Прізвище, власне ім'я та по батькові водія українською мовою (напр. "Парипса Олег Іванович"). Якщо немає — "".
+- driver_doc: назва, серія, номер, ким і коли виданий документ водія у форматі для бланка Акта (напр. "посвідчення водія ВХТ 349821, видане ТСЦ 6841 від 14.05.2021"). Якщо немає — "".
+- owner_carrier: власник ТЗ за свідоцтвом про реєстрацію (найменування юридичної особи або ПІБ фізичної особи та адреса реєстрації, вказані у техпаспорті). Якщо немає — "".
+- summary: короткий рядок українською, які документи розпізнано (напр. "Розпізнано: техпаспорт ТЗ та посвідчення водія").
+
+Поверни відповідь СТРОГО у форматі JSON без markdown-обгортки:
+{
+  "brand": "",
+  "plate": "",
+  "reg_doc": "",
+  "driver": "",
+  "driver_doc": "",
+  "owner_carrier": "",
+  "summary": ""
+}`;
+
+      const parts = [{ text: prompt }];
+      state.docImages.forEach((img) => {
+        parts.push({
+          inline_data: {
+            mime_type: img.mime,
+            data: img.base64
+          }
+        });
+      });
+
+      try {
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+
+        const data = await resp.json();
+        if (data.error) throw new Error(data.error.message);
+        const rawText = data.candidates[0].content.parts[0].text;
+        const parsed = JSON.parse(rawText);
+
+        const filledList = [];
+        if (parsed.brand) {
+          document.getElementById("f_brand").value = parsed.brand;
+          flashField("f_brand");
+          filledList.push("марка ТЗ");
+        }
+        if (parsed.plate) {
+          document.getElementById("f_plate").value = parsed.plate;
+          flashField("f_plate");
+          filledList.push("держномер");
+        }
+        if (parsed.reg_doc) {
+          document.getElementById("f_reg_doc").value = parsed.reg_doc;
+          flashField("f_reg_doc");
+          filledList.push("св-во про реєстрацію");
+        }
+        if (parsed.driver) {
+          document.getElementById("f_driver").value = parsed.driver;
+          flashField("f_driver");
+          filledList.push("ПІБ водія");
+        }
+        if (parsed.driver_doc) {
+          document.getElementById("f_driver_doc").value = parsed.driver_doc;
+          flashField("f_driver_doc");
+          filledList.push("посвідчення водія");
+        }
+
+        let ownerHtml = "";
+        if (parsed.owner_carrier) {
+          state.scannedOwnerCarrier = parsed.owner_carrier;
+          const carrierEl = document.getElementById("f_carrier");
+          if (!carrierEl.value.trim()) {
+            carrierEl.value = parsed.owner_carrier;
+            flashField("f_carrier");
+            filledList.push("перевізник (за техпаспортом)");
+            ownerHtml = `<div style="margin-top:4px; color:var(--text-muted);">ℹ️ Графу «Перевізник» заповнено за власником у техпаспорті (перевірте, чи не оренда/лізинг).</div>`;
+          } else {
+            ownerHtml = `<div style="margin-top:6px;"><button type="button" class="chip" onclick="applyScannedOwnerToCarrier()">📥 Замінити перевізника на власника з техпаспорта</button></div>`;
+          }
+        }
+
+        const st = document.getElementById("docScanStatus");
+        st.style.display = "block";
+        st.innerHTML = `<strong>✅ ${parsed.summary || "Дані зчитано!"}</strong><br/>Заповнено: ${filledList.join(", ") || "перевірте чіткість фото"}.${ownerHtml}`;
+
+        updateActOutput();
+        showToast("Реквізити документів заповнено у бланк!");
+      } catch (err) {
+        alert("Помилка розпізнавання документів: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "⚡ Розпізнати і заповнити Акт";
+      }
     }
   </script>
 </body>
