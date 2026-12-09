@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raid-assistant-v3';
+const CACHE_NAME = 'raid-assistant-v4';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (e) => {
@@ -18,16 +18,17 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (e.request.url.includes('generativelanguage.googleapis.com')) return;
+
+  // Network-First strategy: always fetch fresh index.html when online, fallback to cache offline
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const fetchPromise = fetch(e.request).then((resp) => {
+    fetch(e.request)
+      .then((resp) => {
         if (resp && resp.status === 200 && resp.type === 'basic') {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
         }
         return resp;
-      }).catch(() => cached);
-      return cached || fetchPromise;
-    })
+      })
+      .catch(() => caches.match(e.request))
   );
 });
