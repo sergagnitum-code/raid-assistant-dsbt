@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raid-assistant-v2';
+const CACHE_NAME = 'raid-assistant-v3';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (e) => {

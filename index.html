@@ -1107,7 +1107,7 @@
           </div>
           <input type="password" id="f_api_key" placeholder="AIzaSy..." oninput="savePersist()" />
           <div class="field-hint" style="margin-top:4px;">
-            Ключ зберігається лише у пам'яті вашого телефону (localStorage) і використовується для прямого запиту до Gemini 2.5 Flash при натисканні «Розпізнати по фото».
+            Ключ зберігається лише у пам'яті вашого телефону (localStorage) і використовується для прямого запиту до Gemini 3.5 Flash-Lite при натисканні «Розпізнати по фото».
           </div>
         </div>
 
@@ -1756,6 +1756,46 @@
       reader.readAsDataURL(file);
     }
 
+    async function callGeminiVision(apiKey, parts) {
+      const primaryModel = "models/gemini-3.5-flash-lite";
+      const makeRequest = async (modelPath) => {
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        return await resp.json();
+      };
+
+      let data = await makeRequest(primaryModel);
+      if (data.error && /not found|no longer available|not supported/i.test(data.error.message || "")) {
+        const listResp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+        );
+        const listData = await listResp.json();
+        const candidates = (listData.models || []).filter(
+          (m) => (m.supportedGenerationMethods || []).includes("generateContent") && /flash/i.test(m.name)
+        );
+        const fallback =
+          candidates.find((m) => /3\.5-flash-lite/i.test(m.name)) ||
+          candidates.find((m) => /3\.5-flash/i.test(m.name)) ||
+          candidates.find((m) => /3-flash/i.test(m.name)) ||
+          candidates[0];
+        if (fallback) {
+          data = await makeRequest(fallback.name);
+        }
+      }
+      if (data.error) throw new Error(data.error.message);
+      const rawText = data.candidates[0].content.parts[0].text;
+      return JSON.parse(rawText);
+    }
+
     async function analyzeUploadedTacho() {
       const apiKey = document.getElementById("f_api_key").value.trim();
       if (!apiKey) {
@@ -1792,27 +1832,10 @@
 }`;
 
       try {
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: state.uploadedImageMime, data: state.uploadedImageBase64 } }
-                ]
-              }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          }
-        );
-
-        const data = await resp.json();
-        if (data.error) throw new Error(data.error.message);
-        const rawText = data.candidates[0].content.parts[0].text;
-        const parsed = JSON.parse(rawText);
+        const parsed = await callGeminiVision(apiKey, [
+          { text: prompt },
+          { inline_data: { mime_type: state.uploadedImageMime, data: state.uploadedImageBase64 } }
+        ]);
 
         document.getElementById("tachoOutputArea").style.display = "block";
         document.getElementById("tachoTitle").textContent = parsed.title || "Результат AI-сканування";
@@ -2093,22 +2116,7 @@
       });
 
       try {
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          }
-        );
-
-        const data = await resp.json();
-        if (data.error) throw new Error(data.error.message);
-        const rawText = data.candidates[0].content.parts[0].text;
-        const parsed = JSON.parse(rawText);
+        const parsed = await callGeminiVision(apiKey, parts);
 
         const filledList = [];
         if (parsed.brand) {
