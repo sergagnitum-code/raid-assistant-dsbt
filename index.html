@@ -536,10 +536,22 @@
 
     .interval-row {
       display: grid;
-      grid-template-columns: 95px 1fr 1fr 34px;
+      grid-template-columns: minmax(108px, 1.15fr) 1fr 1fr 34px;
       gap: 6px;
       align-items: center;
       margin-bottom: 6px;
+    }
+
+    @media (max-width: 400px) {
+      .interval-row {
+        grid-template-columns: 106px 1fr 1fr 32px;
+        gap: 4px;
+      }
+      .interval-row select,
+      .interval-row input[type="time"] {
+        padding: 9px 5px;
+        font-size: 12.5px;
+      }
     }
 
     .del-btn {
@@ -757,7 +769,7 @@
       <div class="brand-badge">ДСБТ</div>
       <div>
         <div class="brand-title">Рейд-Асистент</div>
-        <div class="brand-sub">Акт рейдової перевірки • Тахо-скан • v4</div>
+        <div class="brand-sub">Акт рейдової перевірки • Тахо-скан • v5</div>
       </div>
     </div>
     <div class="top-actions">
@@ -873,11 +885,11 @@
           <div class="grid-2">
             <label class="btn btn-primary" style="padding:9px 10px; font-size:12.5px; cursor:pointer;">
               📷 Камера (документи)
-              <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleDocScanImage(event)" />
+              <input type="file" id="docCameraInput" name="docCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleDocScanImage(event)" />
             </label>
             <label class="btn btn-outline" style="padding:9px 10px; font-size:12.5px; cursor:pointer;">
               🖼 Галерея (1–3 фото)
-              <input type="file" accept="image/*" multiple style="display:none;" onchange="handleDocScanImage(event)" />
+              <input type="file" id="docGalleryInput" name="docGalleryInput" accept="image/*" multiple style="display:none;" onchange="handleDocScanImage(event)" />
             </label>
           </div>
 
@@ -1013,11 +1025,11 @@
           <div class="grid-2">
             <label class="btn btn-primary" style="cursor:pointer;">
               📷 Зробити фото
-              <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleTachoImage(event)" />
+              <input type="file" id="tachoCameraInput" name="tachoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleTachoImage(event)" />
             </label>
             <label class="btn btn-outline" style="cursor:pointer;">
               🖼 Обрати з галереї
-              <input type="file" accept="image/*" style="display:none;" onchange="handleTachoImage(event)" />
+              <input type="file" id="tachoGalleryInput" name="tachoGalleryInput" accept="image/*" style="display:none;" onchange="handleTachoImage(event)" />
             </label>
           </div>
 
@@ -1061,7 +1073,7 @@
 
           <div id="tachoDetailsList" style="font-size:13px; margin-bottom:10px; line-height:1.45;"></div>
 
-          <button class="btn btn-success" onclick="injectTachoToAct()">
+          <button class="btn btn-success" id="injectTachoBtn" onclick="injectTachoToAct()">
             ➕ Вставити розрахунок РПЧ у графу Акта
           </button>
         </div>
@@ -1108,7 +1120,7 @@
           <input type="password" id="f_api_key" placeholder="AIzaSy..." oninput="savePersist()" />
           <div class="grid-2" style="margin-top:8px;">
             <button type="button" class="btn btn-primary" style="padding:9px; font-size:12.5px;" onclick="testGeminiApiKey()">🧪 Перевірити ключ</button>
-            <button type="button" class="btn btn-outline" style="padding:9px; font-size:12.5px;" onclick="forceAppUpdate()">🔄 Оновити кеш (v4)</button>
+            <button type="button" class="btn btn-outline" style="padding:9px; font-size:12.5px;" onclick="forceAppUpdate()">🔄 Оновити кеш (v5)</button>
           </div>
           <div id="apiTestStatus" style="margin-top:8px; font-size:12px; display:none; padding:8px 10px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border);"></div>
           <div class="field-hint" style="margin-top:4px;">
@@ -1399,7 +1411,8 @@
         inspector: document.getElementById("f_inspector").value,
         orderDate: document.getElementById("f_order_date").value,
         orderNum: document.getElementById("f_order_num").value,
-        apiKey: document.getElementById("f_api_key").value
+        apiKey: document.getElementById("f_api_key").value,
+        dayMode: document.body.classList.contains("day-mode")
       };
       localStorage.setItem("raid_oar_persist_v1", JSON.stringify(data));
     }
@@ -1414,6 +1427,10 @@
         if (data.orderDate) document.getElementById("f_order_date").value = data.orderDate;
         if (data.orderNum) document.getElementById("f_order_num").value = data.orderNum;
         if (data.apiKey) document.getElementById("f_api_key").value = data.apiKey;
+        if (data.dayMode) {
+          document.body.classList.add("day-mode");
+          document.getElementById("themeBtn").textContent = "🌙 Ніч";
+        }
       } catch (e) {}
     }
 
@@ -1429,6 +1446,24 @@
       document.body.classList.toggle("day-mode");
       const isDay = document.body.classList.contains("day-mode");
       document.getElementById("themeBtn").textContent = isDay ? "🌙 Ніч" : "☀️ День";
+      savePersist();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatOrderRef(oDate, oNum) {
+      const dateStr = (oDate || "").trim();
+      const cleanNum = (oNum || "").trim().replace(/^№\s*/i, "");
+      if (dateStr && cleanNum) return `${dateStr} № ${cleanNum}`;
+      if (cleanNum) return `№ ${cleanNum}`;
+      return dateStr;
     }
 
     function showToast(msg) {
@@ -1442,7 +1477,19 @@
     function setTransportMode(mode, btn) {
       state.mode = mode;
       document.querySelectorAll(".mode-pill").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
+      if (btn) {
+        btn.classList.add("active");
+      } else {
+        const target = document.querySelector(`.mode-pill[data-mode="${mode}"]`);
+        if (target) target.classList.add("active");
+      }
+      // Keep only violations applicable to the active transport mode
+      const allowedIds = new Set(
+        VIOLATIONS_DB.filter((v) => v.modes.includes(mode)).map((v) => v.id)
+      );
+      state.selectedViolations = new Set(
+        Array.from(state.selectedViolations).filter((id) => allowedIds.has(id))
+      );
       renderViolationsList();
       updateActOutput();
     }
@@ -1513,7 +1560,9 @@
         tachoSummary: state.tachoSummary
       };
 
-      const selectedObjs = VIOLATIONS_DB.filter((v) => state.selectedViolations.has(v.id));
+      const selectedObjs = VIOLATIONS_DB.filter(
+        (v) => v.modes.includes(state.mode) && state.selectedViolations.has(v.id)
+      );
       let totalFine = 0;
       const descParts = [];
       const art60Set = new Set();
@@ -1565,7 +1614,7 @@
 
       const oDate = document.getElementById("f_order_date").value;
       const oNum = document.getElementById("f_order_num").value;
-      document.getElementById("p_order").textContent = (oDate || oNum) ? `${oDate} № ${oNum}` : " ";
+      document.getElementById("p_order").textContent = formatOrderRef(oDate, oNum) || " ";
 
       document.getElementById("p_brand").textContent = document.getElementById("f_brand").value || " ";
       document.getElementById("p_plate").textContent = document.getElementById("f_plate").value || " ";
@@ -1592,18 +1641,48 @@
     }
 
     // ==================== COPY & DEMO CASE ====================
+    function copyToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => {
+          fallbackCopyText(text, successMsg);
+        });
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(ok ? successMsg : "Не вдалося скопіювати автоматично");
+      } catch (e) {
+        showToast("Не вдалося скопіювати автоматично");
+      }
+    }
+
     function copyText(elementId) {
       const text = document.getElementById(elementId).textContent;
-      navigator.clipboard.writeText(text).then(() => showToast("Текст скопійовано у буфер!"));
+      copyToClipboard(text, "Текст скопійовано у буфер!");
     }
 
     function copyFullAct() {
+      const orderRef = formatOrderRef(
+        document.getElementById("f_order_date").value,
+        document.getElementById("f_order_num").value
+      );
       const full = [
         `АКТ № ${document.getElementById("f_act_num").value || "___"} (${document.getElementById("f_organ").value})`,
         `Дата/час: ${document.getElementById("f_datetime").value}`,
         `Інспектор: ${document.getElementById("f_inspector").value}`,
         `Місце: ${document.getElementById("f_place").value}`,
-        `Направлення: від ${document.getElementById("f_order_date").value} № ${document.getElementById("f_order_num").value}`,
+        `Направлення: ${orderRef ? "від " + orderRef : ""}`,
         `ТЗ: ${document.getElementById("f_brand").value}, д.н.з. ${document.getElementById("f_plate").value}, св-во ${document.getElementById("f_reg_doc").value}`,
         `Водій: ${document.getElementById("f_driver").value} (${document.getElementById("f_driver_doc").value})`,
         `Перевізник: ${document.getElementById("f_carrier").value}`,
@@ -1611,10 +1690,16 @@
         `\nСТ. 60 ЗУ «ПРО АВТОМОБІЛЬНИЙ ТРАНСПОРТ»:\n${document.getElementById("out_art60").textContent}`,
         `\nПояснення водія: ${document.getElementById("f_explanation").value}`
       ].join("\n");
-      navigator.clipboard.writeText(full).then(() => showToast("Весь Акт скопійовано!"));
+      copyToClipboard(full, "Весь Акт скопійовано!");
     }
 
     function loadDemoCase() {
+      setTransportMode("cargo_dom");
+      state.selectedViolations = new Set(["no_ttn"]);
+      state.tachoSummary = "";
+      document.getElementById("f_explanation").value = "";
+      setSignStatus(false);
+
       document.getElementById("f_act_num").value = "ОАК 070603";
       document.getElementById("f_place").value = "а/д М-30 «Стрий — Умань — Дніпро — Ізварине», км 274";
       if (!document.getElementById("f_order_date").value) document.getElementById("f_order_date").value = "07.12.2026";
@@ -1661,7 +1746,7 @@
           "3. <strong>Примітка по тахострічці:</strong> зафіксовано перевищення добового керування (09 год 11 хв) та відсутність ручного вводу даних про діяльність (символ «?»)."
         ],
         actText:
-          "Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та п. 3.1, 3.3 Положення про робочий час і час відпочинку водіїв колісних ТЗ, затвердженого наказом МІУ № 340 від 07.06.2010), що підтверджується роздруківкою цифрового тахографа VDO за 06.12.2026 (картка водія UA /UAD000000AS3U0): 1) водій керував ТЗ безперервно з 08:46 до 15:18 (з перервою 13 хв замість 45 хв) протягом 06 год 19 хв при нормі не більше 04 год 30 хв (перевищення на 109 хв); 2) з 18:51 до 24:00 керував ТЗ безперервно протягом 05 год 09 хв при нормі не більше 04 год 30 хв (перевищення на 39 хв)."
+          "Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та п. 3.1, 3.3 Положення про робочий час і час відпочинку водіїв колісних ТЗ, затвердженого наказом МІУ № 340 від 07.06.2010), що підтверджується роздруківкою цифрового тахографа VDO за 06.12.2026 (картка водія UA UAD000000AS3U0): 1) водій керував ТЗ безперервно з 08:46 до 15:18 (з перервою 13 хв замість 45 хв) протягом 06 год 19 хв при нормі не більше 04 год 30 хв (перевищення на 109 хв); 2) з 18:51 до 24:00 керував ТЗ безперервно протягом 05 год 09 хв при нормі не більше 04 год 30 хв (перевищення на 39 хв)."
       },
       vdo_0212: {
         title: "VDO 02.12.2026 • AB9115KP (Парипса Олег)",
@@ -1681,7 +1766,7 @@
       },
       disc_demo: {
         title: "Аналогова тахокарта («шайба») — Типовий розбір",
-        violCount: 2,
+        violCount: 3,
         cont: "05:20 (!)",
         daily: "09:45 (!)",
         rest: "08:15 (!)",
@@ -1690,7 +1775,8 @@
         restBad: true,
         details: [
           "1. <strong>Незаповнене центральне поле тахокарти:</strong> відсутні дані про початковий/кінцевий показник одометра та місце початку/закінчення зміни (порушення Наказу МІУ № 385).",
-          "2. <strong>Перевищення безперервного керування:</strong> суцільна дуга на доріжці швидкості без перерви 45 хв триває <strong>05 год 20 хв</strong> (перевищення на <strong>50 хв</strong>)."
+          "2. <strong>Перевищення безперервного та добового керування:</strong> суцільна дуга на доріжці швидкості без перерви 45 хв триває <strong>05 год 20 хв</strong> (перевищення на <strong>50 хв</strong>), добове керування — <strong>09 год 45 хв</strong>.",
+          "3. <strong>Скорочений добовий відпочинок:</strong> тривалість добового відпочинку склала <strong>08 год 15 хв</strong> (менше встановленої норми 09:00/11:00)."
         ],
         actText:
           "Порушення режиму праці та відпочинку водія (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 340 від 07.06.2010): згідно з реєстраційним листком (тахокартою) водій здійснював безперервне керування транспортним засобом протягом 05 год 20 хв без обов'язкової перерви тривалістю не менше 45 хв (перевищення на 50 хв)."
@@ -1718,10 +1804,25 @@
 
       document.getElementById("tachoDetailsList").innerHTML = p.details.map(d => `<div style="margin-bottom:6px;">${d}</div>`).join("");
       state.pendingTachoActText = p.actText;
+      updateInjectTachoButton();
+    }
+
+    function updateInjectTachoButton() {
+      const btn = document.getElementById("injectTachoBtn");
+      if (btn) {
+        btn.style.display = state.pendingTachoActText ? "inline-flex" : "none";
+      }
     }
 
     function injectTachoToAct() {
-      if (!state.pendingTachoActText) return;
+      if (!state.pendingTachoActText) {
+        showToast("Порушень РПЧ для вставки не виявлено");
+        return;
+      }
+      const rtoMeta = VIOLATIONS_DB.find((v) => v.id === "rto_violation");
+      if (rtoMeta && !rtoMeta.modes.includes(state.mode)) {
+        setTransportMode("cargo_dom");
+      }
       state.tachoSummary = state.pendingTachoActText;
       state.selectedViolations.add("rto_violation");
       renderViolationsList();
@@ -1759,6 +1860,7 @@
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+      event.target.value = "";
     }
 
     async function discoverWorkingModel(apiKey) {
@@ -1805,7 +1907,17 @@
             })
           }
         );
-        return await resp.json();
+        const textBody = await resp.text();
+        let parsedBody;
+        try {
+          parsedBody = JSON.parse(textBody);
+        } catch (e) {
+          throw new Error(`HTTP ${resp.status}: невалідна відповідь сервера`);
+        }
+        if (!resp.ok && !parsedBody.error) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        return parsedBody;
       };
 
       let data = await makeRequest(primaryModel);
@@ -1816,7 +1928,12 @@
         }
       }
       if (data.error) throw new Error(data.error.message);
-      let rawText = data.candidates[0].content.parts[0].text.trim();
+      const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawContent) {
+        const reason = data?.candidates?.[0]?.finishReason || "порожня відповідь";
+        throw new Error(`Модель не повернула текст (${reason}).`);
+      }
+      let rawText = rawContent.trim();
       rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
       return JSON.parse(rawText);
     }
@@ -1832,10 +1949,10 @@
       box.innerHTML = "⏳ Перевіряю ключ та доступні моделі...";
       try {
         const modelName = await discoverWorkingModel(apiKey);
-        box.innerHTML = `✅ Ключ працює! Активна модель: <strong>${modelName}</strong>`;
+        box.innerHTML = `✅ Ключ працює! Активна модель: <strong>${escapeHtml(modelName)}</strong>`;
         showToast("API-ключ підтверджено!");
       } catch (err) {
-        box.innerHTML = `❌ Помилка ключа: ${err.message}`;
+        box.innerHTML = `❌ Помилка ключа: ${escapeHtml(err.message)}`;
       }
     }
 
@@ -1911,9 +2028,10 @@
         rEl.className = "stat-val " + (parsed.restBad ? "bad" : "ok");
 
         document.getElementById("tachoDetailsList").innerHTML = (parsed.details || [])
-          .map((d) => `<div style="margin-bottom:6px;">${d}</div>`)
+          .map((d) => `<div style="margin-bottom:6px;">${escapeHtml(d)}</div>`)
           .join("");
         state.pendingTachoActText = parsed.actText || "";
+        updateInjectTachoButton();
         showToast("Фото тахографа розшифровано!");
       } catch (err) {
         alert("Помилка розпізнавання: " + err.message);
@@ -1924,6 +2042,8 @@
     }
 
     // ==================== MANUAL INTERVAL CALCULATOR (OFFLINE) ====================
+    let intervalRowSeq = 0;
+
     function initManualIntervals() {
       addIntervalRow("drive", "08:46", "12:31");
       addIntervalRow("rest", "12:31", "12:44");
@@ -1931,16 +2051,18 @@
     }
 
     function addIntervalRow(type = "drive", start = "08:00", end = "12:00") {
+      intervalRowSeq++;
+      const seq = intervalRowSeq;
       const container = document.getElementById("intervalsContainer");
       const row = document.createElement("div");
       row.className = "interval-row";
       row.innerHTML = `
-        <select class="int-type">
+        <select class="int-type" id="int_type_${seq}" name="int_type_${seq}" aria-label="Тип відрізка">
           <option value="drive" ${type === "drive" ? "selected" : ""}>🚛 Керув.</option>
           <option value="rest" ${type === "rest" ? "selected" : ""}>🛏 Перерва</option>
         </select>
-        <input type="time" class="int-start" value="${start}" />
-        <input type="time" class="int-end" value="${end}" />
+        <input type="time" class="int-start" id="int_start_${seq}" name="int_start_${seq}" aria-label="Початок" value="${start}" />
+        <input type="time" class="int-end" id="int_end_${seq}" name="int_end_${seq}" aria-label="Кінець" value="${end}" />
         <button type="button" class="del-btn" onclick="this.parentElement.remove()">✕</button>
       `;
       container.appendChild(row);
@@ -1968,25 +2090,33 @@
 
       rows.forEach((r) => {
         const type = r.querySelector(".int-type").value;
-        const s = timeToMin(r.querySelector(".int-start").value);
-        let e = timeToMin(r.querySelector(".int-end").value);
+        const startVal = r.querySelector(".int-start").value;
+        const endVal = r.querySelector(".int-end").value;
+        if (!startVal || !endVal) return;
+
+        const s = timeToMin(startVal);
+        let e = timeToMin(endVal);
         if (e < s) e += 1440; // через північ
         const dur = e - s;
 
         if (type === "drive") {
-          totalDrive += dur;
-          currentContDrive += dur;
-          if (currentContDrive > maxContDrive) maxContDrive = currentContDrive;
+          if (dur > 0) {
+            totalDrive += dur;
+            currentContDrive += dur;
+            if (currentContDrive > maxContDrive) maxContDrive = currentContDrive;
+          }
         } else {
-          // Перевірка розбивки 15 + 30 або суцільних 45 хв
+          // Перевірка розбивки (>= 15 + >= 30) або суцільних >= 45 хв
           if (dur >= 45) {
             currentContDrive = 0;
             firstPartRest = 0;
-          } else if (dur >= 15 && dur < 30 && firstPartRest === 0) {
-            firstPartRest = dur;
-          } else if (dur >= 30 && firstPartRest >= 15) {
-            currentContDrive = 0;
-            firstPartRest = 0;
+          } else if (currentContDrive > 0) {
+            if (firstPartRest >= 15 && dur >= 30) {
+              currentContDrive = 0;
+              firstPartRest = 0;
+            } else if (dur >= 15 && firstPartRest === 0) {
+              firstPartRest = dur;
+            }
           }
         }
       });
@@ -2036,6 +2166,7 @@
       state.pendingTachoActText = clauses.length > 0
         ? `Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 340 від 07.06.2010), а саме: ${clauses.join("; ")}.`
         : "";
+      updateInjectTachoButton();
     }
 
     // ==================== DOCUMENT PHOTO OCR (TECHPASSPORT & LICENSE) ====================
@@ -2044,6 +2175,11 @@
       if (!files.length) return;
 
       const remainingSlots = 3 - state.docImages.length;
+      if (remainingSlots <= 0) {
+        showToast("Максимум 3 фото документів");
+        event.target.value = "";
+        return;
+      }
       const toProcess = files.slice(0, remainingSlots);
 
       toProcess.forEach((file) => {
@@ -2218,7 +2354,7 @@
 
         const st = document.getElementById("docScanStatus");
         st.style.display = "block";
-        st.innerHTML = `<strong>✅ ${parsed.summary || "Дані зчитано!"}</strong><br/>Заповнено: ${filledList.join(", ") || "перевірте чіткість фото"}.${ownerHtml}`;
+        st.innerHTML = `<strong>✅ ${escapeHtml(parsed.summary || "Дані зчитано!")}</strong><br/>Заповнено: ${escapeHtml(filledList.join(", ") || "перевірте чіткість фото")}.${ownerHtml}`;
 
         updateActOutput();
         showToast("Реквізити документів заповнено у бланк!");
