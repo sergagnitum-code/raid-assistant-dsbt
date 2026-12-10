@@ -208,6 +208,8 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .badge.danger {
@@ -380,6 +382,60 @@
       color: var(--accent);
     }
 
+    .viol-kupap {
+      margin-top: 4px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-size: 11px;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .viol-kupap.police-warn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .subject-warning {
+      margin-top: 6px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--accent);
+      font-size: 11.5px;
+      color: var(--text);
+      display: none;
+    }
+
+    .proc-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 7px;
+      cursor: pointer;
+    }
+
+    .proc-item.done {
+      border-color: var(--success);
+      background: var(--success-bg);
+    }
+
+    .proc-item input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--success);
+      flex-shrink: 0;
+    }
+
     /* Output Boxes matching Form OAR */
     .oar-box {
       background: var(--surface-2);
@@ -391,6 +447,10 @@
 
     .oar-box.art60 {
       border-left-color: var(--danger);
+    }
+
+    .oar-box.kupap {
+      border-left-color: var(--accent);
     }
 
     .oar-box-label {
@@ -769,7 +829,7 @@
       <div class="brand-badge">ДСБТ</div>
       <div>
         <div class="brand-title">Рейд-Асистент</div>
-        <div class="brand-sub">Акт рейдової перевірки • Тахо-скан • v5</div>
+        <div class="brand-sub">Акт рейдової перевірки • Тахо-скан • v6</div>
       </div>
     </div>
     <div class="top-actions">
@@ -795,7 +855,7 @@
       <div class="card">
         <div class="card-header">
           <div class="card-title">Вид перевезення</div>
-          <span class="badge" id="fineSummaryBadge">Штраф: 0 грн</span>
+          <span class="badge" id="fineSummaryBadge">Перевізник (ст. 60): 0 грн</span>
         </div>
         <div class="mode-grid">
           <button class="mode-pill active" data-mode="cargo_dom" onclick="setTransportMode('cargo_dom', this)">🚛 Внутрішні вантажні</button>
@@ -937,10 +997,22 @@
 
         <div class="field-group">
           <div class="field-label">
-            <span>Автомобільний перевізник</span>
+            <span>Автомобільний перевізник (належний суб'єкт ст. 60)</span>
             <span class="field-hint">Найменування / ПІБ, код ЄДРПОУ, адреса</span>
           </div>
-          <textarea id="f_carrier" rows="2" placeholder="ФОП Яценко В.В., РНОКПП 2984512345, Вінницька обл., м. Вінниця, вул. Соборна, 15"></textarea>
+          <textarea id="f_carrier" rows="2" placeholder="ФОП Яценко В.В., РНОКПП 2984512345, Вінницька обл., м. Вінниця, вул. Соборна, 15" oninput="updateActOutput()"></textarea>
+          <div style="margin-top:6px;">
+            <div class="field-label" style="margin-bottom:4px;">
+              <span>Підстава користування ТЗ / ідентифікації перевізника</span>
+              <span class="field-hint">Захист від скасування</span>
+            </div>
+            <div class="chips" id="carrierBasisChips">
+              <button type="button" class="chip active" data-basis="owner" onclick="setCarrierBasis('owner', this)">📄 Власний ТЗ (свідоцтво про реєстрацію)</button>
+              <button type="button" class="chip" data-basis="lease" onclick="setCarrierBasis('lease', this)">📑 Оренда / Лізинг / Тимчасовий талон</button>
+              <button type="button" class="chip" data-basis="docs" onclick="setCarrierBasis('docs', this)">📦 Встановлено за ТТН / CMR / ліцензією</button>
+            </div>
+            <div id="carrierBasisWarn" class="subject-warning"></div>
+          </div>
         </div>
 
         <div class="field-group">
@@ -982,6 +1054,13 @@
           <div class="oar-text" id="out_art60">—</div>
         </div>
 
+        <div class="oar-box kupap">
+          <div class="oar-box-label">
+            <span>Пам'ятка інспектору: адмінвідповідальність водія (КУпАП — в Акт НЕ вписується!)</span>
+          </div>
+          <div class="oar-text" id="out_kupap" style="font-size:13px;">Оберіть порушення вище — тут з'явиться підказка щодо окремої постанови/протоколу на водія.</div>
+        </div>
+
         <div class="field-group" style="margin-top: 12px;">
           <div class="field-label">
             <span>Пояснення водія про причину порушення</span>
@@ -1019,7 +1098,7 @@
             Сфотографуйте роздруківку цифрового тахографа або аналогову тахокарту
           </div>
           <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-            Автоматично рахує керування &gt; 04:30, добове &gt; 09:00, відпочинок &lt; 09:00/11:00, відсутність ручного вводу (?) та їзду без картки (!+).
+            Автоматично розмежовує: РПЧ (керування &gt; 04:30, добове &gt; 09:00/10:00, відпочинок &lt; 09:00/11:00) → <strong>абз. 15 ч. 1 ст. 60</strong> (340 грн) та їзду без картки («!+») / відсутність 28 днів → <strong>абз. 3 ч. 1 ст. 60</strong> (17 000 грн).
           </div>
 
           <div class="grid-2">
@@ -1086,6 +1165,31 @@
           <span class="badge">Наказ № 340</span>
         </div>
 
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="field-group" style="margin-bottom:0;">
+            <div class="field-label"><span>Норма добового керування (п. 3.1)</span></div>
+            <select id="tachoDailyLimit" name="tachoDailyLimit">
+              <option value="540" selected>09:00 (стандартна норма)</option>
+              <option value="600">10:00 (подовжена, до 2 р/тиж)</option>
+            </select>
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <div class="field-label"><span>Норма добового відпочинку (п. 3.4)</span></div>
+            <select id="tachoRestLimit" name="tachoRestLimit">
+              <option value="660" selected>11:00 (регулярний відпочинок)</option>
+              <option value="540">09:00 (скорочений, до 3 р/тиж)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group" style="margin-bottom:10px;">
+          <div class="field-label">
+            <span>Фактичний безперервний добовий відпочинок (необов'язково)</span>
+            <span class="field-hint">ГГ:ХХ (напр. 08:15)</span>
+          </div>
+          <input type="time" id="tachoDailyRestInput" name="tachoDailyRestInput" value="" />
+        </div>
+
         <div id="intervalsContainer"></div>
 
         <div class="grid-2" style="margin-top:8px;">
@@ -1101,8 +1205,16 @@
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">Чек-лист «Анти-суд» (Захист від скасування)</div>
-          <span class="badge success">КАС України</span>
+          <div class="card-title">Процедура за Порядком КМУ № 1567 (ред. № 141 від 07.02.2025)</div>
+          <span class="badge" id="procProgressBadge">0 / 4</span>
+        </div>
+        <div id="procChecklistContainer" style="font-size:13px; line-height:1.45;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Чек-лист «Анти-суд» (Позиції КАС України)</div>
+          <span class="badge success">Докази</span>
         </div>
         <div id="antiCourtList" style="font-size:13.5px; line-height:1.55;"></div>
       </div>
@@ -1120,7 +1232,7 @@
           <input type="password" id="f_api_key" placeholder="AIzaSy..." oninput="savePersist()" />
           <div class="grid-2" style="margin-top:8px;">
             <button type="button" class="btn btn-primary" style="padding:9px; font-size:12.5px;" onclick="testGeminiApiKey()">🧪 Перевірити ключ</button>
-            <button type="button" class="btn btn-outline" style="padding:9px; font-size:12.5px;" onclick="forceAppUpdate()">🔄 Оновити кеш (v5)</button>
+            <button type="button" class="btn btn-outline" style="padding:9px; font-size:12.5px;" onclick="forceAppUpdate()">🔄 Оновити кеш (v6)</button>
           </div>
           <div id="apiTestStatus" style="margin-top:8px; font-size:12px; display:none; padding:8px 10px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border);"></div>
           <div class="field-hint" style="margin-top:4px;">
@@ -1285,106 +1397,264 @@
       }
     })();
 
-    // ==================== DATABASE OF VIOLATIONS (СТ. 60 & КУПАП) ====================
+    // ==================== LEGAL CONSTANTS & DATABASE (СТ. 60 & КУПАП) ====================
+    const MODE_LABELS = {
+      cargo_dom: "внутрішнє перевезення вантажів автомобільним транспортом",
+      cargo_int: "міжнародне перевезення вантажів автомобільним транспортом",
+      pax: "перевезення пасажирів автомобільним транспортом",
+      taxi: "перевезення пасажирів на таксі / легковим автомобілем"
+    };
+
+    const CARRIER_BASIS_LABELS = {
+      owner: "власний ТЗ за свідоцтвом про реєстрацію",
+      lease: "користування на підставі договору оренди / лізингу / тимчасового талона",
+      docs: "ідентифіковано як фактичного перевізника за ТТН / CMR / ліцензією"
+    };
+
+    const PROC_CHECKLIST_ITEMS = [
+      {
+        id: "proc_id_order",
+        title: "Пред'явлено службове посвідчення та направлення (п. 14 Порядку № 1567)",
+        desc: "Інспектор у форменому одязі пред'явив водієві службове посвідчення та направлення на рейдову перевірку (строк дії до 7 календарних днів за ред. Постанови КМУ № 141 від 07.02.2025)."
+      },
+      {
+        id: "proc_scope",
+        title: "Перевірено відповідність виду перевезення, місця та переліку питань у направленні",
+        desc: "Фактичні обставини, ділянка дороги та перевірені вимоги відповідають вичерпному переліку питань у направленні на рейдову перевірку."
+      },
+      {
+        id: "proc_bodycam",
+        title: "Зафіксовано на нагрудну камеру порушення, пояснення або відмову (п. 15–16)",
+        desc: "Здійснено безперервну відеофіксацію на боді-камеру факту порушення, оголошення прав водієві, його пояснень або відмови від пояснень/підписання Акта."
+      },
+      {
+        id: "proc_copy",
+        title: "Водієві вручено копію Акта (або зафіксовано відмову від отримання)",
+        desc: "Другий примірник/копію Акта рейдової перевірки вручено водієві під підпис або зроблено відповідний запис у Акті та зафіксовано на відео."
+      }
+    ];
+
+    function buildFactsPrefix(ctx) {
+      const parts = [];
+      if (ctx.datetime) parts.push(ctx.datetime);
+      if (ctx.place) parts.push(`на ділянці: ${ctx.place}`);
+      parts.push(`під час рейдової перевірки ${ctx.vehicle}`);
+      parts.push(`яким ${ctx.carrier} (${ctx.basisLabel}) здійснював ${ctx.modeLabel} (${ctx.routeCargo})`);
+      return parts.join(", ");
+    }
+
+    function buildTwoTierClause(ctx, violationFact, materialNorm, art60) {
+      const facts = buildFactsPrefix(ctx);
+      return `${facts}, встановлено ${violationFact}, чим порушено ${materialNorm}. Відповідальність перевізника передбачена ${art60}.`;
+    }
+
     const VIOLATIONS_DB = [
+      {
+        id: "no_license_docs",
+        modes: ["cargo_dom", "cargo_int", "pax"],
+        title: "Перевезення без ліцензії / дозвільних документів на маршруті (ст. 9, 39, 48)",
+        art60: "абзац другий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 9, ст. 39, ст. 48 Закону України «Про автомобільний транспорт»",
+        fineUah: 17000,
+        fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (510 грн на водія) або ст. 164 КУпАП (провадження діяльності без ліцензії)",
+        descTemplate: (ctx) =>
+          buildTwoTierClause(
+            ctx,
+            "надання послуг з перевезення пасажирів/вантажів (або небезпечних вантажів / міжнародних перевезень) без оформлення необхідних документів — відсутня чинна ліцензія та/або документи на регулярний маршрут (договір, дозвіл, паспорт маршруту, розклад руху)",
+            "вимоги ст. 9, ст. 39 та ст. 48 Закону України «Про автомобільний транспорт»",
+            "абзацем другим частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Перевірити наявність ліцензії в реєстрі «ШЛЯХ» (зробити скріншот), відібрати письмові пояснення пасажирів/вантажовідправника про платність перевезення або долучити копію договору/замовлення."
+      },
+      {
+        id: "taxi_no_license",
+        modes: ["taxi"],
+        title: "Експлуатація легкового автомобіля як таксі без ліцензії / вимог ст. 39",
+        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 9, ст. 39 Закону України «Про автомобільний транспорт»",
+        fineUah: 17000,
+        fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ст. 164 КУпАП (провадження господарської діяльності без ліцензії) / ч. 1 ст. 133-1 КУпАП (510 грн)",
+        descTemplate: (ctx) =>
+          buildTwoTierClause(
+            ctx,
+            "експлуатацію легкового автомобіля, облаштованого як таксі, та надання послуг з перевезення пасажирів без наявності ліцензії й дотримання вимог щодо обов'язкових документів та обладнання таксі",
+            "вимоги ст. 9 та ст. 39 Закону України «Про автомобільний транспорт»",
+            "абзацем третім частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Зафіксувати на фото/відео зовнішні ознаки таксі (розпізнавальний ліхтар, таксометр, брендування), скріншот замовлення та письмові пояснення пасажира щодо вартості й маршруту поїздки."
+      },
       {
         id: "no_ttn",
         modes: ["cargo_dom"],
-        title: "Відсутність ТТН (товарно-транспортної накладної)",
+        title: "Відсутність ТТН (паперової або е-ТТН)",
         art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 48 Закону України «Про автомобільний транспорт», гл. 11 Правил перевезень вантажів (Наказ Мінтрансу № 363)",
         fineUah: 17000,
         fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (перевезення вантажів без оформлення документів — постанова на водія 510 грн)",
         descTemplate: (ctx) =>
-          `Здійснення внутрішніх перевезень вантажів автомобільним транспортом (${ctx.routeCargo}) без оформлення документів, перелік яких визначений статтею 48 Закону України «Про автомобільний транспорт», а саме відсутня товарно-транспортна накладна (ТТН) на вантаж, що перевозиться.`,
-        antiCourt: "Зафіксувати на фото/відео вантаж у кузові (напівпричепі) та пояснення водія щодо належності вантажу й відсутності паперової чи е-ТТН."
-      },
-      {
-        id: "rto_violation",
-        modes: ["cargo_dom", "cargo_int", "pax"],
-        title: "Порушення режиму праці та відпочинку (РПЧ) водія",
-        art60: "абзац п'ятнадцятий частини першої статті 60 Закону України «Про автомобільний транспорт»",
-        fineUah: 340,
-        fineText: "20 НМДГ (340 грн) + ст. 133-1 КУпАП (510 грн)",
-        descTemplate: (ctx) => {
-          if (ctx.tachoSummary) return ctx.tachoSummary;
-          return `Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Положення про робочий час і час відпочинку водіїв колісних транспортних засобів, затвердженого наказом МІУ № 340 від 07.06.2010), а саме перевищення тривалості керування транспортним засобом.`;
-        },
-        antiCourt: "Обов'язково долучити роздруківку цифрового тахографа (завірену підписом водія та інспектора або з відміткою про відмову) чи фото/копію тахокарти з розрахунком хвилин."
-      },
-      {
-        id: "no_tacho_check",
-        modes: ["cargo_dom", "cargo_int", "pax"],
-        title: "Відсутність чинного протоколу повірки (адаптації) тахографа",
-        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
-        fineUah: 17000,
-        fineText: "1000 НМДГ (17 000 грн)",
-        descTemplate: (ctx) =>
-          `Здійснення перевезень вантажів (${ctx.routeCargo}) транспортним засобом повної маси понад 3,5 т без документів, визначених ст. 48 ЗУ «Про автомобільний транспорт» та п. 3.3 Наказу МІУ № 385, а саме відсутній чинний протокол перевірки та адаптації тахографа до транспортного засобу (строк дії попереднього сплив або тахограф не повірений).`,
-        antiCourt: "Зробити фото таблички повірки (пломби) на дверній стійці/тахографі та роздруківки технічних даних (де видно дату останнього калібрування)."
-      },
-      {
-        id: "no_driver_card",
-        modes: ["cargo_dom", "cargo_int", "pax"],
-        title: "Керування без особистої картки водія / без тахокарт за поточну добу та 28 днів",
-        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
-        fineUah: 17000,
-        fineText: "1000 НМДГ (17 000 грн)",
-        descTemplate: (ctx) =>
-          `Керування транспортним засобом, обладнаним цифровим/аналоговим тахографом, без особистої картки водія у слоті тахографа (або відсутні заповнені тахокарти/роздруківки за поточний день та попередні 28 календарних днів), чим порушено вимоги ст. 48 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 385.`,
-        antiCourt: "Зробити фото дисплея тахографа (індикація відсутності картки у слоті 1) та роздруківку з пам'яті тахографа за поточну добу (де відображається символ «!+»)."
+          buildTwoTierClause(
+            ctx,
+            "здійснення внутрішніх перевезень вантажів без оформлення та наявності на момент проведення перевірки товарно-транспортної накладної (паперової або зареєстрованої е-ТТН) на вантаж, що перевозиться",
+            "вимоги ст. 48 Закону України «Про автомобільний транспорт» та гл. 11 Правил перевезень вантажів автомобільним транспортом в Україні (Наказ Мінтрансу № 363 від 14.10.1997)",
+            "абзацем третім частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Зафіксувати на фото/відео вантаж у кузові (напівпричепі), пояснення водія щодо власника/замовника вантажу та відсутності паперової чи е-ТТН саме на момент перевірки (суд відхиляє донесені пізніше ТТН)."
       },
       {
         id: "no_otk",
         modes: ["cargo_dom", "cargo_int", "pax", "taxi"],
         title: "Відсутність чинного протоколу обов'язкового технічного контролю (ОТК)",
         art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 35 Закону України «Про дорожній рух», ст. 48 Закону України «Про автомобільний транспорт»",
         fineUah: 17000,
         fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "⚠️ ч. 3 ст. 121 КУпАП — УВАГА: компетенція Національної поліції (інспектор ДСБТ постанову на водія за ч. 3 ст. 121 НЕ виносить!)",
+        kupapPoliceWarn: true,
         descTemplate: (ctx) =>
-          `Експлуатація комерційного транспортного засобу під час здійснення перевезень (${ctx.routeCargo}) без чинного протоколу перевірки технічного стану транспортного засобу (обов'язкового технічного контролю), передбаченого ст. 35 ЗУ «Про дорожній рух» та ст. 48 ЗУ «Про автомобільний транспорт».`,
-        antiCourt: "Перевірити номер протоколу ОТК у базі та зафіксувати у графі Акта строк дії попереднього протоколу або факт його відсутності."
+          buildTwoTierClause(
+            ctx,
+            "експлуатацію комерційного транспортного засобу під час здійснення перевезень за відсутності на момент перевірки чинного протоколу перевірки технічного стану транспортного засобу (обов'язкового технічного контролю)",
+            "вимоги ст. 35 Закону України «Про дорожній рух» та ст. 48 Закону України «Про автомобільний транспорт»",
+            "абзацем третім частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Перевірити статус ОТК у реєстрі МВС/ГСЦ, зазначити в Акті серію/номер та дату закінчення попереднього протоколу або факт його повної відсутності. Пам'ятайте: за ч. 3 ст. 121 КУпАП на водія складає постанову виключно Нацполіція."
       },
       {
-        id: "no_license",
-        modes: ["cargo_int", "pax", "taxi"],
-        title: "Здійснення перевезень без ліцензії (нелегальний перевізник)",
-        art60: "абзац другий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        id: "no_tacho_check",
+        modes: ["cargo_dom", "cargo_int", "pax"],
+        title: "Відсутність чинного протоколу перевірки та адаптації (повірки) тахографа",
+        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 48 Закону України «Про автомобільний транспорт», п. 3.3 Наказу МІУ № 385",
         fineUah: 17000,
-        fineText: "1000 НМДГ (17 000 грн) + ст. 164 КУпАП",
+        fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (керування без документів, передбачених законодавством — 510 грн)",
         descTemplate: (ctx) =>
-          `Надання послуг з перевезення пасажирів/вантажів автомобільним транспортом (${ctx.routeCargo}) без отримання ліцензії на провадження господарської діяльності з перевезення пасажирів, небезпечних вантажів та небезпечних відходів автомобільним транспортом, міжнародних перевезень пасажирів та вантажів (порушення ст. 9 ЗУ «Про автомобільний транспорт»).`,
-        antiCourt: "Опитати пасажирів (відібрати письмові пояснення про оплату проїзду, маршрут, посадку) або зафіксувати факт платного замовлення."
+          buildTwoTierClause(
+            ctx,
+            "здійснення перевезень транспортним засобом повної маси понад 3,5 т (або автобусом) за відсутності чинного протоколу перевірки та адаптації тахографа до транспортного засобу (строк дії попереднього сплив або повірка не проводилась)",
+            "вимоги ст. 48 Закону України «Про автомобільний транспорт» та п. 3.3 Інструкції з використання контрольних пристроїв (тахографів) на автомобільному транспорті (Наказ МІУ № 385 від 24.06.2010)",
+            "абзацем третім частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Зробити фото таблички повірки (пломби) на дверній стійці/тахографі та роздруківки технічних даних (де відображається дата останнього калібрування)."
+      },
+      {
+        id: "no_driver_card",
+        modes: ["cargo_dom", "cargo_int", "pax"],
+        title: "Керування без картки водія («!+») / без тахокарт (роздруківок) за поточний день та 28 днів",
+        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 48 Закону України «Про автомобільний транспорт», п. 3.3, 3.6 Наказу МІУ № 385, Наказ МІУ № 340",
+        fineUah: 17000,
+        fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (порушення правил використання тахографа / відсутність реєстраційних листків — 510 грн)",
+        descTemplate: (ctx) => {
+          const cardDetail = ctx.tachoNoCardDetail
+            ? ctx.tachoNoCardDetail
+            : "керування транспортним засобом, обладнаним цифровим/аналоговим тахографом, без особистої картки водія у слоті тахографа (подія «!+») та/або за відсутності заповнених тахокарт (роздруківок) за поточний день та попередні 28 календарних днів";
+          return buildTwoTierClause(
+            ctx,
+            cardDetail,
+            "вимоги ст. 48 Закону України «Про автомобільний транспорт», п. 3.3, 3.6 Інструкції, затв. Наказом МІУ № 385 від 24.06.2010, та Положення № 340",
+            "абзацем третім частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          );
+        },
+        antiCourt: "Зробити фото дисплея тахографа (відсутність картки у слоті 1) та паперову роздруківку з пам'яті тахографа (символ «!+»), завірену підписом водія та інспектора."
       },
       {
         id: "no_reg_route",
         modes: ["pax"],
-        title: "Перевезення пасажирів на маршруті без необхідних документів (ст. 39)",
-        art60: "абзац третій частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        title: "Пасажирські перевезення на маршруті без документів ст. 39 (договір, паспорт, розклад)",
+        art60: "абзац другий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 39 Закону України «Про автомобільний транспорт», п. 145 Правил надання послуг пасажирського автотранспорту (КМУ № 176)",
         fineUah: 17000,
         fineText: "1000 НМДГ (17 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (перевезення пасажирів без передбачених законом документів — 510 грн)",
         descTemplate: (ctx) =>
-          `Здійснення перевезення пасажирів автобусом (${ctx.routeCargo}) без документів, на підставі яких виконуються пасажирські перевезення, визначених статтею 39 Закону України «Про автомобільний транспорт» (відсутній договір з органами виконавчої влади / паспорти маршруту / схема маршруту / розклад руху).`,
-        antiCourt: "Зафіксувати наявність трафарету маршруту на автобусі, кількість пасажирів у салоні та відсутність паспорта/договору на маршрут."
+          buildTwoTierClause(
+            ctx,
+            "здійснення перевезення пасажирів автобусом без документів, на підставі яких виконуються пасажирські перевезення на маршруті (відсутній договір з органами виконавчої влади / дозвіл / паспорт маршруту / схема маршруту / розклад руху)",
+            "вимоги ст. 39 Закону України «Про автомобільний транспорт» та п. 145 Правил надання послуг пасажирського автомобільного транспорту (Постанова КМУ № 176)",
+            "абзацем другим частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Зафіксувати на фото/відео трафарет маршруту на автобусі, пасажирів у салоні та відібрати пояснення щодо мети й маршруту поїздки."
       },
       {
         id: "int_no_permit",
         modes: ["cargo_int"],
-        title: "Міжнародні перевезення без дозволу / без книжки ЄКМТ / без CMR",
+        title: "Міжнародні перевезення без документів ст. 53 (CMR, дозвіл, ЄКМТ, свідоцтво, ОТК) / каботаж",
         art60: "абзац четвертий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 53, ст. 57 Закону України «Про автомобільний транспорт»",
         fineUah: 34000,
         fineText: "2000 НМДГ (34 000 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (порушення вимог щодо міжнародних перевезень — 510 грн)",
         descTemplate: (ctx) =>
-          `Виконання міжнародних автомобільних перевезень вантажів (${ctx.routeCargo}) без документів, визначених статтею 53 Закону України «Про автомобільний транспорт» (відсутня належно оформлена міжнародна товарно-транспортна накладна CMR / дозвіл на поїздку територією іноземної держави).`,
-        antiCourt: "Зробити копію/фото наявних супровідних документів (інвойсу, пакувального листа, CMR) для підтвердження міжнародного сполучення."
+          buildTwoTierClause(
+            ctx,
+            "виконання міжнародних автомобільних перевезень (або каботажних перевезень нерезидентом) без обов'язкових документів, визначених статтею 53 Закону (відсутня належно оформлена CMR, дозвіл на поїздку / книжка ЄКМТ, свідоцтво про допущення ТЗ або чинний протокол ОТК)",
+            "вимоги ст. 53 (та/або ст. 57) Закону України «Про автомобільний транспорт»",
+            "абзацем четвертим частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "Зробити копії/фото наявних товаросупровідних документів (інвойсу, пакувального листа, CMR) для підтвердження міжнародного характеру перевезення та країни відправлення/призначення."
+      },
+      {
+        id: "rto_violation",
+        modes: ["cargo_dom", "cargo_int", "pax"],
+        title: "Порушення режимів праці та відпочинку (РПЧ) водія",
+        art60: "абзац п'ятнадцятий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 18, ст. 34 ЗУ «Про автомобільний транспорт», п. 3.1, 3.3, 3.4 Наказу МІУ № 340 (та ЄУТР)",
+        fineUah: 340,
+        fineText: "20 НМДГ (340 грн)",
+        kupap: "ч. 1 ст. 133-1 КУпАП (порушення водієм встановленого режиму праці та відпочинку — постанова на водія 510 грн)",
+        descTemplate: (ctx) => {
+          const rtoFact = ctx.tachoSummary
+            ? ctx.tachoSummary
+            : "порушення водієм встановлених режимів праці та відпочинку (перевищення безперервного/добового часу керування або недотримання мінімальної тривалості перерви чи добового відпочинку)";
+          const normStr = ctx.mode === "cargo_int"
+            ? "вимоги ст. 18, ст. 34 Закону України «Про автомобільний транспорт», п. 3.1, 3.3, 3.4 Положення про робочий час і час відпочинку водіїв колісних ТЗ (Наказ МІУ № 340 від 07.06.2010) та ст. 6–8 ЄУТР"
+            : "вимоги ст. 18, ст. 34 Закону України «Про автомобільний транспорт» та п. 3.1, 3.3, 3.4 Положення про робочий час і час відпочинку водіїв колісних ТЗ (Наказ МІУ № 340 від 07.06.2010)";
+          return buildTwoTierClause(
+            ctx,
+            rtoFact,
+            normStr,
+            "абзацем п'ятнадцятим частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          );
+        },
+        antiCourt: "Обов'язково долучити до Акта роздруківку цифрового тахографа (підписану водієм та інспектором або з відміткою про відмову) чи фото/копію тахокарти з точним розрахунком інтервалів та хвилин."
+      },
+      {
+        id: "gvk_refusal",
+        modes: ["cargo_dom", "cargo_int"],
+        title: "Відмова водія від проходження габаритно-вагового контролю (ГВК)",
+        art60: "абзац шістнадцятий частини першої статті 60 Закону України «Про автомобільний транспорт»",
+        materialNorm: "ст. 1, ст. 48 ЗУ «Про автомобільний транспорт», п. 22.5 ПДР України, Постанова КМУ № 879",
+        fineUah: 51000,
+        fineText: "3000 НМДГ (51 000 грн)",
+        kupap: "ч. 3 ст. 132-1 КУпАП (відмова/ухилення водія від ГВК — 51 000 грн) + ст. 188-57 КУпАП (невиконання законних вимог посадових осіб ДСБТ)",
+        descTemplate: (ctx) =>
+          buildTwoTierClause(
+            ctx,
+            "відмову (ухилення) водія транспортного засобу від проходження габаритно-вагового контролю на вимогу уповноваженої посадової особи Укртрансбезпеки в зоні ГВК",
+            "вимоги ст. 1, ст. 48 Закону України «Про автомобільний транспорт», п. 22.5 Правил дорожнього руху України та Порядку здійснення ГВК (Постанова КМУ № 879 від 27.06.2007)",
+            "абзацем шістнадцятим частини першої статті 60 Закону України «Про автомобільний транспорт»"
+          ),
+        antiCourt: "ОБОВ'ЯЗКОВА ФІКСАЦІЯ ВІДМОВИ ВІД ГВК: 1) Безперервний відеозапис на нагрудну камеру законної вимоги інспектора пройти зважування/вимірювання та відмови/ухилення водія; 2) Залучення не менше 2 свідків та/або екіпажу Нацполіції; 3) Складання Акта про відмову від проходження ГВК із координатами й часом; 4) Складання протоколу на водія за ч. 3 ст. 132-1 та ст. 188-57 КУпАП."
       }
     ];
 
     // ==================== STATE ====================
     let state = {
       mode: "cargo_dom",
+      carrierBasis: "owner",
       selectedViolations: new Set(["no_ttn"]),
+      procChecks: new Set(),
       driverRefusedSign: false,
       tachoSummary: "",
+      tachoNoCardDetail: "",
+      pendingTachoActText: "",
+      pendingTachoHasNoCard: false,
+      pendingTachoNoCardText: "",
       uploadedImageBase64: null,
       uploadedImageMime: "image/jpeg",
       docImages: [],
@@ -1400,7 +1670,9 @@
         document.getElementById("f_datetime").value =
           `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       }
+      setCarrierBasis(state.carrierBasis);
       renderViolationsList();
+      renderProcChecklist();
       initManualIntervals();
       updateActOutput();
     });
@@ -1473,6 +1745,63 @@
       setTimeout(() => { el.style.display = "none"; }, 2200);
     }
 
+    function setCarrierBasis(basis, btn) {
+      state.carrierBasis = basis || "owner";
+      document.querySelectorAll("#carrierBasisChips .chip").forEach((c) => {
+        c.classList.toggle("active", c.getAttribute("data-basis") === state.carrierBasis);
+      });
+      if (btn) btn.classList.add("active");
+      const warnEl = document.getElementById("carrierBasisWarn");
+      if (warnEl) {
+        if (state.carrierBasis === "lease") {
+          warnEl.style.display = "block";
+          warnEl.innerHTML = "⚠️ <strong>Увага (суб'єкт ст. 60):</strong> якщо ТЗ в оренді/лізингу, адміністративно-господарський штраф за ст. 60 накладається саме на <strong>орендаря (фактичного перевізника)</strong>, а не на власника з техпаспорта. Долучіть фото договору оренди або тимчасового реєстраційного талона!";
+        } else if (state.carrierBasis === "docs") {
+          warnEl.style.display = "block";
+          warnEl.innerHTML = "⚠️ <strong>Увага (суб'єкт ст. 60):</strong> зафіксуйте фото/копію ТТН, CMR, ліцензії або подорожнього листа, де вказано фактичного перевізника (інакше суд скасує постанову через неналежного суб'єкта).";
+        } else {
+          warnEl.style.display = "none";
+          warnEl.innerHTML = "";
+        }
+      }
+      updateActOutput();
+    }
+
+    function renderProcChecklist() {
+      const container = document.getElementById("procChecklistContainer");
+      const badge = document.getElementById("procProgressBadge");
+      if (!container || !badge) return;
+
+      container.innerHTML = "";
+      PROC_CHECKLIST_ITEMS.forEach((item) => {
+        const done = state.procChecks.has(item.id);
+        const div = document.createElement("div");
+        div.className = "proc-item" + (done ? " done" : "");
+        div.onclick = (e) => {
+          if (e.target.tagName !== "INPUT") toggleProcCheck(item.id);
+        };
+        div.innerHTML = `
+          <input type="checkbox" id="chk_${item.id}" name="chk_${item.id}" ${done ? "checked" : ""} onchange="toggleProcCheck('${item.id}')" />
+          <div>
+            <div style="font-weight:700; margin-bottom:2px;">${item.title}</div>
+            <div style="font-size:11.5px; color:var(--text-muted);">${item.desc}</div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      const doneCount = state.procChecks.size;
+      const total = PROC_CHECKLIST_ITEMS.length;
+      badge.textContent = `${doneCount} / ${total}`;
+      badge.className = "badge " + (doneCount === total ? "success" : "");
+    }
+
+    function toggleProcCheck(id) {
+      if (state.procChecks.has(id)) state.procChecks.delete(id);
+      else state.procChecks.add(id);
+      renderProcChecklist();
+    }
+
     // ==================== TRANSPORT MODE & VIOLATIONS ====================
     function setTransportMode(mode, btn) {
       state.mode = mode;
@@ -1509,11 +1838,12 @@
           }
         };
         div.innerHTML = `
-          <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleViolation('${v.id}')" />
+          <input type="checkbox" id="viol_${v.id}" name="viol_${v.id}" ${checked ? "checked" : ""} onchange="toggleViolation('${v.id}')" />
           <div>
             <div class="viol-title">${v.title}</div>
-            <div class="viol-meta">${v.art60}</div>
-            <div class="viol-fine">Санкція: ${v.fineText}</div>
+            <div class="viol-meta"><strong>Перевізник (Акт):</strong> ${v.art60}</div>
+            <div class="viol-fine">🏢 Санкція на перевізника: ${v.fineText}</div>
+            <div class="viol-kupap${v.kupapPoliceWarn ? " police-warn" : ""}">👤 Водій (окремо КУпАП, не в Акт): ${v.kupap}</div>
           </div>
         `;
         container.appendChild(div);
@@ -1551,13 +1881,30 @@
 
     // ==================== ACT OUTPUT GENERATOR ====================
     function updateActOutput() {
+      const datetime = document.getElementById("f_datetime").value.trim();
+      const place = document.getElementById("f_place").value.trim();
+      const brand = document.getElementById("f_brand").value.trim();
+      const plate = document.getElementById("f_plate").value.trim();
+      const carrierRaw = document.getElementById("f_carrier").value.trim();
+      const carrier = carrierRaw ? `автомобільний перевізник ${carrierRaw}` : "автомобільний перевізник (дані заповнюються)";
       const routeCargo =
         document.getElementById("f_route_cargo").value.trim() ||
         "перевезення вантажу/пасажирів автомобільним транспортом";
 
+      let vehicle = brand ? `ТЗ ${brand}` : "транспортного засобу";
+      if (plate) vehicle += ` (д.н.з. ${plate})`;
+
       const ctx = {
+        mode: state.mode,
+        modeLabel: MODE_LABELS[state.mode] || "автомобільне перевезення",
+        datetime,
+        place,
+        vehicle,
+        carrier,
+        basisLabel: CARRIER_BASIS_LABELS[state.carrierBasis] || CARRIER_BASIS_LABELS.owner,
         routeCargo,
-        tachoSummary: state.tachoSummary
+        tachoSummary: state.tachoSummary,
+        tachoNoCardDetail: state.tachoNoCardDetail
       };
 
       const selectedObjs = VIOLATIONS_DB.filter(
@@ -1566,17 +1913,19 @@
       let totalFine = 0;
       const descParts = [];
       const art60Set = new Set();
+      const kupapParts = [];
       const antiCourtTips = [];
 
       selectedObjs.forEach((v, idx) => {
         totalFine += v.fineUah;
         descParts.push(`${idx + 1}) ${v.descTemplate(ctx)}`);
         art60Set.add(v.art60);
+        kupapParts.push(`• ${v.title}: ${v.kupap}`);
         antiCourtTips.push(`<li><strong>${v.title}:</strong> ${v.antiCourt}</li>`);
       });
 
       document.getElementById("violCountBadge").textContent = `${selectedObjs.length} обрано`;
-      document.getElementById("fineSummaryBadge").textContent = `Штраф: ${totalFine.toLocaleString("uk-UA")} грн`;
+      document.getElementById("fineSummaryBadge").textContent = `Перевізник (ст. 60): ${totalFine.toLocaleString("uk-UA")} грн`;
 
       const descText =
         descParts.length > 0
@@ -1588,16 +1937,22 @@
           ? Array.from(art60Set).join(";\n") + "."
           : "—";
 
+      const kupapText =
+        kupapParts.length > 0
+          ? kupapParts.join("\n")
+          : "Оберіть порушення вище — тут з'явиться підказка щодо окремої постанови/протоколу на водія.";
+
       document.getElementById("out_desc").textContent = descText;
       document.getElementById("out_art60").textContent = art60Text;
+      const kupapEl = document.getElementById("out_kupap");
+      if (kupapEl) kupapEl.textContent = kupapText;
 
       // Update Anti-Court tab
       const baseAntiCourt = `
         <ul style="padding-left:18px; margin:0;">
-          <li><strong>Направлення на рейдову перевірку:</strong> Обов'язково вказати дату та номер направлення у графі Акта та пред'явити його водієві на вимогу (п. 14 Порядку № 1567).</li>
-          <li><strong>Ідентифікація перевізника:</strong> Перевірити, чи є перевізник власником ТЗ, чи користується ним на підставі договору оренди/лізингу (відповідальність за ст. 60 несе саме автомобільний перевізник).</li>
+          <li><strong>Дволанкова формула фабули (КАС України):</strong> У Графі А автоматично поєднано фактичні обставини, порушену матеріальну норму права та кваліфікуючий абзац ч. 1 ст. 60 — не скорочуйте посилання на матеріальну норму при переписуванні в бланк.</li>
+          <li><strong>Ідентифікація належного суб'єкта (Перевізник vs Власник):</strong> Перевірено підставу: <em>${CARRIER_BASIS_LABELS[state.carrierBasis]}</em>. Відповідальність за ст. 60 несе саме автомобільний перевізник, а не власник у техпаспорті, якщо ТЗ передано в оренду/лізинг.</li>
           ${antiCourtTips.join("")}
-          <li><strong>Фіксація відмови:</strong> Якщо водій відмовляється від пояснень або підпису — зробити відповідний запис у відповідних графах паперового бланка Акта та зафіксувати на нагрудну камеру.</li>
         </ul>
       `;
       document.getElementById("antiCourtList").innerHTML = baseAntiCourt;
@@ -1685,7 +2040,7 @@
         `Направлення: ${orderRef ? "від " + orderRef : ""}`,
         `ТЗ: ${document.getElementById("f_brand").value}, д.н.з. ${document.getElementById("f_plate").value}, св-во ${document.getElementById("f_reg_doc").value}`,
         `Водій: ${document.getElementById("f_driver").value} (${document.getElementById("f_driver_doc").value})`,
-        `Перевізник: ${document.getElementById("f_carrier").value}`,
+        `Перевізник: ${document.getElementById("f_carrier").value} [${CARRIER_BASIS_LABELS[state.carrierBasis]}]`,
         `\nВИЯВЛЕНІ ПОРУШЕННЯ:\n${document.getElementById("out_desc").textContent}`,
         `\nСТ. 60 ЗУ «ПРО АВТОМОБІЛЬНИЙ ТРАНСПОРТ»:\n${document.getElementById("out_art60").textContent}`,
         `\nПояснення водія: ${document.getElementById("f_explanation").value}`
@@ -1695,8 +2050,10 @@
 
     function loadDemoCase() {
       setTransportMode("cargo_dom");
+      setCarrierBasis("owner");
       state.selectedViolations = new Set(["no_ttn"]);
       state.tachoSummary = "";
+      state.tachoNoCardDetail = "";
       document.getElementById("f_explanation").value = "";
       setSignStatus(false);
 
@@ -1721,10 +2078,18 @@
         document.getElementById(id).value = "";
       });
       state.selectedViolations = new Set();
+      state.procChecks = new Set();
       state.tachoSummary = "";
+      state.tachoNoCardDetail = "";
+      state.pendingTachoActText = "";
+      state.pendingTachoHasNoCard = false;
+      state.pendingTachoNoCardText = "";
+      setCarrierBasis("owner");
       clearDocScanImages();
       setSignStatus(false);
       renderViolationsList();
+      renderProcChecklist();
+      updateInjectTachoButton();
       updateActOutput();
       showToast("Поля перевірки очищено");
     }
@@ -1745,8 +2110,10 @@
           "2. <strong>Перевищення безперервного керування (блок 2):</strong> з 18:51 до 24:00 безперервне керування склало <strong>05 год 09 хв</strong> без обов'язкової перерви 45 хв (перевищення на <strong>39 хв</strong>).",
           "3. <strong>Примітка по тахострічці:</strong> зафіксовано перевищення добового керування (09 год 11 хв) та відсутність ручного вводу даних про діяльність (символ «?»)."
         ],
+        hasNoCardOr28Days: false,
+        noCardText: "",
         actText:
-          "Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та п. 3.1, 3.3 Положення про робочий час і час відпочинку водіїв колісних ТЗ, затвердженого наказом МІУ № 340 від 07.06.2010), що підтверджується роздруківкою цифрового тахографа VDO за 06.12.2026 (картка водія UA UAD000000AS3U0): 1) водій керував ТЗ безперервно з 08:46 до 15:18 (з перервою 13 хв замість 45 хв) протягом 06 год 19 хв при нормі не більше 04 год 30 хв (перевищення на 109 хв); 2) з 18:51 до 24:00 керував ТЗ безперервно протягом 05 год 09 хв при нормі не більше 04 год 30 хв (перевищення на 39 хв)."
+          "порушення водієм встановленого режиму праці та відпочинку згідно з роздруківкою цифрового тахографа VDO за 06.12.2026 (картка водія UA UAD000000AS3U0): 1) керування ТЗ безперервно з 08:46 до 15:18 (з перервою 13 хв замість 45 хв) протягом 06 год 19 хв при нормі не більше 04 год 30 хв (перевищення на 109 хв); 2) з 18:51 до 24:00 безперервне керування 05 год 09 хв при нормі 04 год 30 хв (перевищення на 39 хв)"
       },
       vdo_0212: {
         title: "VDO 02.12.2026 • AB9115KP (Парипса Олег)",
@@ -1758,11 +2125,14 @@
         dailyBad: true,
         restBad: false,
         details: [
-          "1. <strong>Перевищення добової тривалості керування:</strong> за добу 02.12.2026 загальний час керування склав <strong>11 год 02 хв</strong> (пробіг 716 км) при максимально дозволеній нормі 09 год 00 хв (або 10 год 00 хв двічі на тиждень) — перевищення на <strong>2 год 02 хв (122 хв)</strong>.",
-          "2. <strong>Події в пам'яті тахографа («!+»):</strong> зафіксовано керування ТЗ без дійсної картки водія у слоті (подія 01.05.2026 тривалістю 62 год 06 хв та ін.)."
+          "1. <strong>Перевищення добової тривалості керування (абз. 15 ч. 1 ст. 60 — 340 грн):</strong> за добу 02.12.2026 загальний час керування склав <strong>11 год 02 хв</strong> (пробіг 716 км) при максимально дозволеній нормі 09 год 00 хв (або 10 год 00 хв двічі на тиждень) — перевищення на <strong>2 год 02 хв (122 хв)</strong>.",
+          "2. <strong>Події в пам'яті тахографа «!+» (абз. 3 ч. 1 ст. 60 — 17 000 грн):</strong> зафіксовано керування ТЗ без дійсної картки водія у слоті (подія 01.05.2026 тривалістю 62 год 06 хв та ін.)."
         ],
+        hasNoCardOr28Days: true,
+        noCardText:
+          "керування ТЗ без особистої картки водія у слоті цифрового тахографа VDO, що підтверджується роздруківкою подій з пам'яті тахографа (індикація «!+», подія 01.05.2026 тривалістю 62 год 06 хв)",
         actText:
-          "Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та п. 3.1 Положення про робочий час і час відпочинку водіїв колісних ТЗ, затвердженого наказом МІУ № 340 від 07.06.2010): згідно з роздруківкою цифрового тахографа VDO за 02.12.2026 загальна добова тривалість керування склала 11 год 02 хв при максимально допустимій нормі 09 год 00 хв (перевищення на 02 год 02 хв / 122 хв)."
+          "порушення водієм встановленого режиму праці та відпочинку згідно з роздруківкою цифрового тахографа VDO за 02.12.2026: загальна добова тривалість керування склала 11 год 02 хв при максимально допустимій нормі 09 год 00 хв (перевищення на 02 год 02 хв / 122 хв)"
       },
       disc_demo: {
         title: "Аналогова тахокарта («шайба») — Типовий розбір",
@@ -1774,12 +2144,14 @@
         dailyBad: true,
         restBad: true,
         details: [
-          "1. <strong>Незаповнене центральне поле тахокарти:</strong> відсутні дані про початковий/кінцевий показник одометра та місце початку/закінчення зміни (порушення Наказу МІУ № 385).",
-          "2. <strong>Перевищення безперервного та добового керування:</strong> суцільна дуга на доріжці швидкості без перерви 45 хв триває <strong>05 год 20 хв</strong> (перевищення на <strong>50 хв</strong>), добове керування — <strong>09 год 45 хв</strong>.",
-          "3. <strong>Скорочений добовий відпочинок:</strong> тривалість добового відпочинку склала <strong>08 год 15 хв</strong> (менше встановленої норми 09:00/11:00)."
+          "1. <strong>Незаповнене центральне поле тахокарти (Наказ МІУ № 385):</strong> відсутні дані про початковий/кінцевий показник одометра та місце початку/закінчення зміни.",
+          "2. <strong>Перевищення безперервного та добового керування (абз. 15 ч. 1 ст. 60):</strong> суцільна дуга на доріжці швидкості без перерви 45 хв триває <strong>05 год 20 хв</strong> (перевищення на <strong>50 хв</strong>), добове керування — <strong>09 год 45 хв</strong>.",
+          "3. <strong>Скорочений добовий відпочинок (абз. 15 ч. 1 ст. 60):</strong> тривалість добового відпочинку склала <strong>08 год 15 хв</strong> (менше встановленої норми 09:00/11:00)."
         ],
+        hasNoCardOr28Days: false,
+        noCardText: "",
         actText:
-          "Порушення режиму праці та відпочинку водія (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 340 від 07.06.2010): згідно з реєстраційним листком (тахокартою) водій здійснював безперервне керування транспортним засобом протягом 05 год 20 хв без обов'язкової перерви тривалістю не менше 45 хв (перевищення на 50 хв)."
+          "порушення водієм режиму праці та відпочинку згідно з аналоговим реєстраційним листком (тахокартою): безперервне керування ТЗ протягом 05 год 20 хв без обов'язкової перерви не менше 45 хв (перевищення на 50 хв), добове керування 09 год 45 хв, добовий відпочинок 08 год 15 хв"
       }
     };
 
@@ -1804,18 +2176,20 @@
 
       document.getElementById("tachoDetailsList").innerHTML = p.details.map(d => `<div style="margin-bottom:6px;">${d}</div>`).join("");
       state.pendingTachoActText = p.actText;
+      state.pendingTachoHasNoCard = !!p.hasNoCardOr28Days;
+      state.pendingTachoNoCardText = p.noCardText || "";
       updateInjectTachoButton();
     }
 
     function updateInjectTachoButton() {
       const btn = document.getElementById("injectTachoBtn");
       if (btn) {
-        btn.style.display = state.pendingTachoActText ? "inline-flex" : "none";
+        btn.style.display = (state.pendingTachoActText || state.pendingTachoHasNoCard) ? "inline-flex" : "none";
       }
     }
 
     function injectTachoToAct() {
-      if (!state.pendingTachoActText) {
+      if (!state.pendingTachoActText && !state.pendingTachoHasNoCard) {
         showToast("Порушень РПЧ для вставки не виявлено");
         return;
       }
@@ -1823,11 +2197,17 @@
       if (rtoMeta && !rtoMeta.modes.includes(state.mode)) {
         setTransportMode("cargo_dom");
       }
-      state.tachoSummary = state.pendingTachoActText;
-      state.selectedViolations.add("rto_violation");
+      if (state.pendingTachoActText) {
+        state.tachoSummary = state.pendingTachoActText;
+        state.selectedViolations.add("rto_violation");
+      }
+      if (state.pendingTachoHasNoCard) {
+        state.tachoNoCardDetail = state.pendingTachoNoCardText;
+        state.selectedViolations.add("no_driver_card");
+      }
       renderViolationsList();
       updateActOutput();
-      showToast("Розрахунок РПЧ вставлено в Акт!");
+      showToast(state.pendingTachoHasNoCard ? "РПЧ (абз. 15) та відсутність картки (абз. 3) вставлено в Акт!" : "Розрахунок РПЧ вставлено в Акт!");
     }
 
     // Handle Image Upload & Compression
@@ -1982,15 +2362,16 @@
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span> Аналізую стрічку / шайбу...`;
 
-      const prompt = `Ти експерт-інспектор Укртрансбезпеки з розшифрування тахографів (Наказ МІУ № 340 та ЄУТР).
+      const prompt = `Ти експерт-інспектор Укртрансбезпеки з розшифрування тахографів (Наказ МІУ № 340, Наказ МІУ № 385 та ЄУТР).
 Проаналізуй фото роздруківки цифрового тахографа (VDO/Stoneridge) або аналогової тахокарти («шайби»).
-Визнач:
-1) ПІБ водія, держномер ТЗ, дату роздруківки.
-2) Порушення режиму праці та відпочинку:
-   - безперервне керування > 04:30 (без перерви мінімум 45 хв або 15+30 хв);
-   - добове керування > 09:00 (або > 10:00);
-   - скорочений добовий відпочинок < 09:00 (або < 11:00);
-   - їзда без картки водія («!+») чи відсутність ручного вводу («?»).
+Суворо розмежовуй два види кваліфікації:
+А) Порушення РПЧ (абзац 15 ч. 1 ст. 60 — штраф 340 грн):
+   - безперервне керування > 04:30. Перерва зараховується ЛИШЕ якщо вона >= 45 хв поспіль АБО розбита у суворому порядку: перша частина >= 15 хв, друга частина >= 30 хв (зворотний порядок 30 + 15 НЕ зараховується!);
+   - добове керування > 09:00 (або > 10:00 двічі на тиждень, п. 3.1 Наказу № 340);
+   - скорочений добовий відпочинок < 11:00 (або < 09:00 не більше 3 разів між щотижневими відпочинками, п. 3.4 Наказу № 340).
+Б) Порушення ст. 48 та Наказу № 385 (абзац 3 ч. 1 ст. 60 — штраф 17 000 грн):
+   - їзда без картки водія («!+»), відсутність заповнених тахокарт/роздруківок за поточний день і 28 днів або незаповнене центральне поле шайби.
+
 Поверни відповідь СТРОГО у форматі JSON без markdown-обгортки:
 {
   "title": "Дата • Держномер (ПІБ водія)",
@@ -2001,8 +2382,10 @@
   "contBad": true/false,
   "dailyBad": true/false,
   "restBad": true/false,
-  "details": ["пункт 1 українською з точними інтервалами та хвилинами", "пункт 2..."],
-  "actText": "Готова юридична фабула українською мовою для графи 'Під час перевірки виявлено порушення' Акта рейдової перевірки з посиланням на ст. 18, 34 ЗУ Про автомобільний транспорт та Наказ МІУ № 340."
+  "hasNoCardOr28Days": true/false,
+  "noCardText": "Опис події !+ або відсутності 28 днів (порожній рядок, якщо немає)",
+  "details": ["пункт 1 українською з точними інтервалами, хвилинами та вказівкою абз. 15 чи абз. 3 ч. 1 ст. 60", "пункт 2..."],
+  "actText": "Фактичний опис порушень РПЧ українською (інтервали, хвилини, норми) для підстановки у Графу А Акта рейдової перевірки (порушення РПЧ — абз. 15 ч. 1 ст. 60; порожній рядок, якщо порушень РПЧ немає)."
 }`;
 
       try {
@@ -2031,6 +2414,8 @@
           .map((d) => `<div style="margin-bottom:6px;">${escapeHtml(d)}</div>`)
           .join("");
         state.pendingTachoActText = parsed.actText || "";
+        state.pendingTachoHasNoCard = !!parsed.hasNoCardOr28Days;
+        state.pendingTachoNoCardText = parsed.noCardText || "";
         updateInjectTachoButton();
         showToast("Фото тахографа розшифровано!");
       } catch (err) {
@@ -2082,6 +2467,13 @@
 
     function calculateManualIntervals() {
       const rows = Array.from(document.querySelectorAll(".interval-row"));
+      const dailyLimitEl = document.getElementById("tachoDailyLimit");
+      const restLimitEl = document.getElementById("tachoRestLimit");
+      const dailyRestInputEl = document.getElementById("tachoDailyRestInput");
+      const dailyLimit = dailyLimitEl ? Number(dailyLimitEl.value) || 540 : 540;
+      const restLimit = restLimitEl ? Number(restLimitEl.value) || 660 : 660;
+      const dailyRestVal = dailyRestInputEl ? dailyRestInputEl.value : "";
+
       let totalDrive = 0;
       let currentContDrive = 0;
       let maxContDrive = 0;
@@ -2106,7 +2498,7 @@
             if (currentContDrive > maxContDrive) maxContDrive = currentContDrive;
           }
         } else {
-          // Перевірка розбивки (>= 15 + >= 30) або суцільних >= 45 хв
+          // Суворе правило п. 3.3 Наказу МІУ № 340: >= 45 хв поспіль АБО (>= 15 хв перша, потім >= 30 хв друга)
           if (dur >= 45) {
             currentContDrive = 0;
             firstPartRest = 0;
@@ -2125,17 +2517,31 @@
       if (maxContDrive > 270) {
         count++;
         violDetails.push(
-          `1. <strong>Перевищення безперервного керування:</strong> накопичено <strong>${fmtMin(maxContDrive)}</strong> без належної перерви 45 хв при нормі 04:30 (перевищення на <strong>${maxContDrive - 270} хв</strong>).`
+          `${count}. <strong>Перевищення безперервного керування (п. 3.3 Наказу № 340):</strong> накопичено <strong>${fmtMin(maxContDrive)}</strong> без належної перерви 45 хв (або 15+30 хв) при нормі 04:30 — перевищення на <strong>${maxContDrive - 270} хв</strong> (абз. 15 ч. 1 ст. 60).`
         );
       }
-      if (totalDrive > 540) {
+      if (totalDrive > dailyLimit) {
         count++;
         violDetails.push(
-          `${count}. <strong>Перевищення добового керування:</strong> сумарно за добу <strong>${fmtMin(totalDrive)}</strong> при нормі 09:00 (перевищення на <strong>${totalDrive - 540} хв</strong>).`
+          `${count}. <strong>Перевищення добового керування (п. 3.1 Наказу № 340):</strong> сумарно за добу <strong>${fmtMin(totalDrive)}</strong> при нормі ${fmtMin(dailyLimit)} — перевищення на <strong>${totalDrive - dailyLimit} хв</strong> (абз. 15 ч. 1 ст. 60).`
         );
       }
+
+      let restBad = false;
+      let restMin = null;
+      if (dailyRestVal) {
+        restMin = timeToMin(dailyRestVal);
+        if (restMin < restLimit) {
+          restBad = true;
+          count++;
+          violDetails.push(
+            `${count}. <strong>Скорочення добового відпочинку (п. 3.4 Наказу № 340):</strong> фактичний відпочинок <strong>${fmtMin(restMin)}</strong> при нормі ${fmtMin(restLimit)} — недобір <strong>${restLimit - restMin} хв</strong> (абз. 15 ч. 1 ст. 60).`
+          );
+        }
+      }
+
       if (count === 0) {
-        violDetails.push("✅ Порушень безперервного (04:30) та добового (09:00) керування по введених відрізках не виявлено.");
+        violDetails.push(`✅ Порушень безперервного (04:30), добового (${fmtMin(dailyLimit)}) керування${dailyRestVal ? ` та добового відпочинку (${fmtMin(restLimit)})` : ""} не виявлено.`);
       }
 
       document.getElementById("tachoOutputArea").style.display = "block";
@@ -2148,24 +2554,29 @@
 
       const dEl = document.getElementById("statDaily");
       dEl.textContent = fmtMin(totalDrive);
-      dEl.className = "stat-val " + (totalDrive > 540 ? "bad" : "ok");
+      dEl.className = "stat-val " + (totalDrive > dailyLimit ? "bad" : "ok");
 
       const rEl = document.getElementById("statRest");
-      rEl.textContent = "—";
-      rEl.className = "stat-val";
+      rEl.textContent = dailyRestVal ? fmtMin(restMin) : "—";
+      rEl.className = "stat-val" + (dailyRestVal ? (restBad ? " bad" : " ok") : "");
 
       document.getElementById("tachoDetailsList").innerHTML = violDetails.map(d => `<div style="margin-bottom:6px;">${d}</div>`).join("");
 
       const clauses = [];
       if (maxContDrive > 270) {
-        clauses.push(`безперервне керування ТЗ протягом ${fmtMin(maxContDrive)} без обов'язкової перерви 45 хв при нормі 04 год 30 хв (перевищення на ${maxContDrive - 270} хв)`);
+        clauses.push(`безперервне керування ТЗ протягом ${fmtMin(maxContDrive)} без обов'язкової перерви не менше 45 хв (або 15 хв + 30 хв) при нормі 04 год 30 хв (перевищення на ${maxContDrive - 270} хв)`);
       }
-      if (totalDrive > 540) {
-        clauses.push(`добова тривалість керування склала ${fmtMin(totalDrive)} при нормі 09 год 00 хв (перевищення на ${totalDrive - 540} хв)`);
+      if (totalDrive > dailyLimit) {
+        clauses.push(`добова тривалість керування склала ${fmtMin(totalDrive)} при максимально допустимій нормі ${fmtMin(dailyLimit)} (перевищення на ${totalDrive - dailyLimit} хв)`);
+      }
+      if (restBad) {
+        clauses.push(`тривалість щоденного відпочинку склала ${fmtMin(restMin)} при нормі не менше ${fmtMin(restLimit)} (скорочення на ${restLimit - restMin} хв)`);
       }
       state.pendingTachoActText = clauses.length > 0
-        ? `Порушення водієм встановленого режиму праці та відпочинку (вимоги ст. 18, 34 ЗУ «Про автомобільний транспорт» та Наказу МІУ № 340 від 07.06.2010), а саме: ${clauses.join("; ")}.`
+        ? `порушення водієм встановленого режиму праці та відпочинку: ${clauses.join("; ")}`
         : "";
+      state.pendingTachoHasNoCard = false;
+      state.pendingTachoNoCardText = "";
       updateInjectTachoButton();
     }
 
@@ -2259,6 +2670,7 @@
     function applyScannedOwnerToCarrier() {
       if (!state.scannedOwnerCarrier) return;
       document.getElementById("f_carrier").value = state.scannedOwnerCarrier;
+      setCarrierBasis("owner");
       flashField("f_carrier");
       updateActOutput();
       showToast("Власника з техпаспорта підставлено у графу Перевізник!");
